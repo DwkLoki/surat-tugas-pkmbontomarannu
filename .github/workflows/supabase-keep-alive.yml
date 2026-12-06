@@ -1,0 +1,50 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Berjalan otomatis setiap hari Senin dan Kamis pukul 01:00 UTC (09:00 WITA)
+    # Jarak maksimal antar ping adalah 4 hari (aman di bawah batas auto-pause 7 hari Supabase)
+    - cron: "0 1 * * 1,4"
+  # Memungkinkan dijalankan secara manual dari tab Actions di GitHub
+  workflow_dispatch:
+
+jobs:
+  ping-database:
+    name: Ping Endpoint Keep-Alive
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validasi Konfigurasi Secret APP_URL
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Error: Secret APP_URL belum diatur di GitHub Repository Secrets."
+            echo "Buka Settings -> Secrets and variables -> Actions -> New repository secret, lalu isi APP_URL dengan URL production Vercel Anda."
+            exit 1
+          fi
+
+      - name: Kirim Request Keep-Alive ke Aplikasi
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          KEEP_ALIVE_SECRET: ${{ secrets.KEEP_ALIVE_SECRET }}
+        run: |
+          TARGET_URL="${APP_URL%/}/api/keep-alive"
+          echo "Mengirim ping keep-alive ke: $TARGET_URL"
+
+          if [ -n "$KEEP_ALIVE_SECRET" ]; then
+            RESPONSE=$(curl -sS -L --max-time 30 -H "Authorization: Bearer $KEEP_ALIVE_SECRET" -w "\n%{http_code}" "$TARGET_URL")
+          else
+            RESPONSE=$(curl -sS -L --max-time 30 -w "\n%{http_code}" "$TARGET_URL")
+          fi
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "Keep-alive gagal dengan HTTP status $HTTP_CODE"
+            exit 1
+          fi
