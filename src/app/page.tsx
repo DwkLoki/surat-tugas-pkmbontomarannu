@@ -5,6 +5,7 @@ import { Navbar } from "@/components/Navbar";
 import { SuratTable } from "@/components/SuratTable";
 import { SuratForm } from "@/components/SuratForm";
 import { SuratDetailView } from "@/components/SuratDetailView";
+import { SpdView } from "@/components/SpdView";
 import { DeleteModal } from "@/components/DeleteModal";
 import { PinLogin } from "@/components/PinLogin";
 import { useIsMounted, useIsAuthenticated, clearAuthSession } from "@/lib/auth";
@@ -12,17 +13,24 @@ import {
   getSuratList,
   createSurat,
   updateSurat,
+  saveSuratSpd,
   deleteSurat,
   getNextNomorUrut,
 } from "@/lib/storage";
 import { exportSuratToExcel } from "@/lib/excel-export";
-import { SuratTugas, SuratTugasInput } from "@/types/surat";
+import { buildOrSyncSpdData } from "@/lib/spd-utils";
+import { SpdData, SuratTugas, SuratTugasInput } from "@/types/surat";
 import { Loader2 } from "lucide-react";
 
 export default function HomePage() {
-  const [activeTab, setActiveTab] = useState<"list" | "create" | "detail">("list");
+  const [activeTab, setActiveTab] = useState<
+    "list" | "create" | "detail" | "spd"
+  >("list");
   const [suratList, setSuratList] = useState<SuratTugas[]>([]);
   const [selectedSurat, setSelectedSurat] = useState<SuratTugas | null>(null);
+  const [activeSpdData, setActiveSpdData] = useState<SpdData | null>(null);
+  const [spdMissingColumnWarning, setSpdMissingColumnWarning] =
+    useState<boolean>(false);
   const [editingSurat, setEditingSurat] = useState<SuratTugas | null>(null);
   const [prefillSlot, setPrefillSlot] = useState<{
     tanggalSurat: string;
@@ -104,6 +112,48 @@ export default function HomePage() {
     setActiveTab("detail");
   };
 
+  // Handler: Generate / Buka SPD (otomatis mengunci nomor SPD jika baru dibuat)
+  const handleOpenSpd = async (surat: SuratTugas) => {
+    const { spdData, needsSave } = buildOrSyncSpdData(surat, suratList);
+
+    if (needsSave) {
+      try {
+        const res = await saveSuratSpd(surat.id, spdData);
+        const savedSurat = res.surat;
+        setSelectedSurat(savedSurat);
+        setActiveSpdData(savedSurat.spdData || spdData);
+        setSpdMissingColumnWarning(Boolean(res.missingColumnWarning));
+        setSuratList((prev) =>
+          prev.map((s) => (s.id === savedSurat.id ? savedSurat : s))
+        );
+      } catch (err) {
+        console.error("Gagal mengunci nomor SPD:", err);
+        setSelectedSurat(surat);
+        setActiveSpdData(spdData);
+        setSpdMissingColumnWarning(false);
+      }
+    } else {
+      setSelectedSurat(surat);
+      setActiveSpdData(spdData);
+      setSpdMissingColumnWarning(false);
+    }
+
+    setActiveTab("spd");
+  };
+
+  // Handler: Simpan pembaruan konfigurasi / nomor SPD
+  const handleSaveSpd = async (spdData: SpdData) => {
+    if (!selectedSurat) return;
+    const res = await saveSuratSpd(selectedSurat.id, spdData);
+    const savedSurat = res.surat;
+    setSelectedSurat(savedSurat);
+    setActiveSpdData(savedSurat.spdData || spdData);
+    setSpdMissingColumnWarning(Boolean(res.missingColumnWarning));
+    setSuratList((prev) =>
+      prev.map((s) => (s.id === savedSurat.id ? savedSurat : s))
+    );
+  };
+
   // Handler: Download Excel
   const handleDownloadExcel = async (surat: SuratTugas) => {
     try {
@@ -119,7 +169,10 @@ export default function HomePage() {
     setIsSubmitting(true);
     try {
       if (editingSurat) {
-        const updated = await updateSurat(editingSurat.id, payload);
+        const updated = await updateSurat(editingSurat.id, {
+          ...payload,
+          spdData: editingSurat.spdData,
+        });
         setSelectedSurat(updated);
         alert("Surat tugas berhasil diperbarui!");
       } else {
@@ -215,6 +268,7 @@ export default function HomePage() {
                 onDownloadExcel={handleDownloadExcel}
                 onCreateNew={handleOpenCreate}
                 onUseEmptySlot={handleUseEmptySlot}
+                onOpenSpd={handleOpenSpd}
               />
             )}
 
@@ -241,6 +295,20 @@ export default function HomePage() {
                 surat={selectedSurat}
                 onBack={() => setActiveTab("list")}
                 onEdit={handleOpenEdit}
+                onOpenSpd={handleOpenSpd}
+              />
+            )}
+
+            {activeTab === "spd" && selectedSurat && activeSpdData && (
+              <SpdView
+                key={`${selectedSurat.id}-${activeSpdData.items.length}`}
+                surat={selectedSurat}
+                allSurat={suratList}
+                initialSpdData={activeSpdData}
+                missingColumnWarning={spdMissingColumnWarning}
+                onSaveSpd={handleSaveSpd}
+                onBack={() => setActiveTab("list")}
+                onViewSuratTugas={() => setActiveTab("detail")}
               />
             )}
           </>

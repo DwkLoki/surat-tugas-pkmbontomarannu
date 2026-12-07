@@ -32,9 +32,14 @@ create table if not exists public.surat_tugas (
   tanggal_surat date not null,
   pejabat_penandatangan jsonb not null,
   petugas_ditugaskan jsonb not null,
+  spd_data jsonb,
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now()
 );
+
+-- Jika tabel sudah ada sebelumnya, tambahkan kolom SPD:
+alter table public.surat_tugas
+add column if not exists spd_data jsonb;
 
 -- 2. Aktifkan Row Level Security (RLS)
 alter table public.surat_tugas enable row level security;

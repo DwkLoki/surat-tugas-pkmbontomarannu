@@ -4,18 +4,20 @@ import React from "react";
 import { SuratTugas } from "@/types/surat";
 import { SuratDocument } from "./SuratDocument";
 import { exportSuratToExcel } from "@/lib/excel-export";
-import { ArrowLeft, Printer, Download, Edit3 } from "lucide-react";
+import { ArrowLeft, Printer, Download, Edit3, FileSpreadsheet } from "lucide-react";
 
 interface SuratDetailViewProps {
   surat: SuratTugas;
   onBack: () => void;
   onEdit: (surat: SuratTugas) => void;
+  onOpenSpd: (surat: SuratTugas) => void;
 }
 
 export function SuratDetailView({
   surat,
   onBack,
   onEdit,
+  onOpenSpd,
 }: SuratDetailViewProps) {
   const handlePrint = () => {
     window.print();
@@ -61,6 +63,14 @@ export function SuratDetailView({
             <span>
               Excel<span className="hidden sm:inline"> (.xlsx)</span>
             </span>
+          </button>
+
+          <button
+            onClick={() => onOpenSpd(surat)}
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center space-x-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition border border-indigo-200"
+          >
+            <FileSpreadsheet className="w-4 h-4 shrink-0" />
+            <span>Generate SPD</span>
           </button>
 
           <button

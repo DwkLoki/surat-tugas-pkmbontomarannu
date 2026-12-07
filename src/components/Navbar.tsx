@@ -5,7 +5,7 @@ import Image from "next/image";
 import { FileText, PlusCircle, Lock } from "lucide-react";
 
 interface NavbarProps {
-  currentTab: "list" | "create" | "detail";
+  currentTab: "list" | "create" | "detail" | "spd";
   onTabChange: (tab: "list" | "create") => void;
   onLogout?: () => void;
 }

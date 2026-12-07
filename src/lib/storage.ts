@@ -1,4 +1,4 @@
-import { SuratTugas, SuratTugasInput } from "@/types/surat";
+import { SpdData, SuratTugas, SuratTugasInput } from "@/types/surat";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { MASTER_PEGAWAI } from "@/data/pegawai";
 import { DAFTAR_PENANDATANGAN } from "@/data/penandatangan";
@@ -7,6 +7,7 @@ import {
   validateNomorUrutSelection,
   getYearFromDate,
 } from "./nomor-surat";
+import { validateSpdNomorItems } from "./spd-utils";
 
 const LOCAL_STORAGE_KEY = "surat_tugas_puskesmas_bomar";
 
@@ -73,6 +74,7 @@ function mapFromDb(row: any): SuratTugas {
     tanggalSurat: row.tanggal_surat,
     pejabatPenandatangan: row.pejabat_penandatangan,
     petugasDitugaskan: row.petugas_ditugaskan || [],
+    spdData: row.spd_data ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -92,6 +94,7 @@ function mapToDb(input: SuratTugasInput | SuratTugas) {
     tanggal_surat: input.tanggalSurat,
     pejabat_penandatangan: input.pejabatPenandatangan,
     petugas_ditugaskan: input.petugasDitugaskan,
+    ...(input.spdData !== undefined ? { spd_data: input.spdData } : {}),
     updated_at: new Date().toISOString(),
   };
 }
@@ -260,6 +263,7 @@ export async function updateSurat(
   const updatedSurat: SuratTugas = {
     ...input,
     id,
+    spdData: input.spdData !== undefined ? input.spdData : local[index].spdData,
     createdAt: local[index].createdAt,
     updatedAt: new Date().toISOString(),
   };
@@ -267,6 +271,82 @@ export async function updateSurat(
   local[index] = updatedSurat;
   saveLocalData(local);
   return updatedSurat;
+}
+
+/**
+ * Simpan / perbarui data SPD (dan kunci nomor urut SPD permanen) untuk suatu surat tugas
+ */
+export async function saveSuratSpd(
+  id: string,
+  spdData: SpdData
+): Promise<{ surat: SuratTugas; missingColumnWarning?: boolean }> {
+  const allSurat = await getSuratList();
+  const targetSurat = allSurat.find((s) => s.id === id);
+  if (!targetSurat) {
+    throw new Error("Surat tugas tidak ditemukan.");
+  }
+
+  const tahun =
+    getYearFromDate(targetSurat.tanggalSurat) ?? new Date().getFullYear();
+  const validation = validateSpdNomorItems(
+    allSurat,
+    tahun,
+    spdData.items || [],
+    id
+  );
+  if (!validation.valid) {
+    throw new Error(validation.message || "Nomor SPD tidak valid atau duplikat.");
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("surat_tugas")
+        .update({
+          spd_data: spdData,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .select()
+        .single();
+
+      if (error) {
+        if (error.message?.toLowerCase().includes("spd_data")) {
+          return {
+            surat: { ...targetSurat, spdData },
+            missingColumnWarning: true,
+          };
+        }
+        throw error;
+      }
+
+      return { surat: mapFromDb(data) };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg.toLowerCase().includes("spd_data")) {
+        return {
+          surat: { ...targetSurat, spdData },
+          missingColumnWarning: true,
+        };
+      }
+      console.warn("Supabase saveSuratSpd error, fallback ke local storage:", err);
+    }
+  }
+
+  const local = getLocalData();
+  const index = local.findIndex((s) => s.id === id);
+  if (index === -1) {
+    return { surat: { ...targetSurat, spdData } };
+  }
+
+  const updatedSurat: SuratTugas = {
+    ...local[index],
+    spdData,
+    updatedAt: new Date().toISOString(),
+  };
+  local[index] = updatedSurat;
+  saveLocalData(local);
+  return { surat: updatedSurat };
 }
 
 /**

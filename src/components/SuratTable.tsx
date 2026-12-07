@@ -20,6 +20,7 @@ import {
   Clock,
   ChevronDown,
   Hash,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface SuratTableProps {
@@ -30,6 +31,7 @@ interface SuratTableProps {
   onDownloadExcel: (surat: SuratTugas) => void;
   onCreateNew: () => void;
   onUseEmptySlot: (tanggalSurat: string, nomorUrut: number) => void;
+  onOpenSpd: (surat: SuratTugas) => void;
 }
 
 export function SuratTable({
@@ -40,6 +42,7 @@ export function SuratTable({
   onDownloadExcel,
   onCreateNew,
   onUseEmptySlot,
+  onOpenSpd,
 }: SuratTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDana, setSelectedDana] = useState<string>("ALL");
@@ -294,6 +297,15 @@ export function SuratTable({
                     </button>
 
                     <button
+                      onClick={() => onOpenSpd(surat)}
+                      className="inline-flex items-center space-x-1 py-1.5 px-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-semibold transition shrink-0"
+                      title="Generate / Cetak SPD"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>SPD</span>
+                    </button>
+
+                    <button
                       onClick={() => onDownloadExcel(surat)}
                       className="p-1.5 text-teal-600 hover:text-teal-800 hover:bg-teal-50 rounded-lg transition"
                       title="Unduh Excel (.xlsx)"
@@ -409,6 +421,20 @@ export function SuratTable({
                             title="Lihat & Cetak Surat / Simpan PDF"
                           >
                             <Printer className="w-4 h-4" />
+                          </button>
+
+                          {/* Tombol Generate / Cetak SPD */}
+                          <button
+                            onClick={() => onOpenSpd(surat)}
+                            className="px-2 py-1.5 text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition inline-flex items-center space-x-1 text-[11px] font-bold"
+                            title={
+                              surat.spdData?.items?.length
+                                ? `Lihat / Cetak SPD (${surat.spdData.items.length} Pegawai)`
+                                : "Generate SPD"
+                            }
+                          >
+                            <FileSpreadsheet className="w-3.5 h-3.5" />
+                            <span>SPD</span>
                           </button>
 
                           {/* Tombol Unduh Excel */}

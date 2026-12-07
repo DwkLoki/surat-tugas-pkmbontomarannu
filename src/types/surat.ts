@@ -22,6 +22,25 @@ export const DAFTAR_SUMBER_DANA = [
 
 export type SumberDana = (typeof DAFTAR_SUMBER_DANA)[number];
 
+export interface SpdPegawaiItem {
+  pegawaiId: string;
+  pegawaiNama: string;
+  nomorUrutSpd: number;
+  nomorSpd: string;
+}
+
+export interface SpdData {
+  lembarKe: string;
+  kodeNo: string;
+  pejabatMemerintahkan: PejabatPenandatangan;
+  tingkatBiaya: string;
+  alatAngkutan: string;
+  pengikut: string;
+  akunAnggaran: string;
+  keteranganLain: string;
+  items: SpdPegawaiItem[];
+}
+
 export interface SuratTugas {
   id: string;
   nomorUrut: number;
@@ -35,6 +54,7 @@ export interface SuratTugas {
   tanggalSurat: string; // Format: YYYY-MM-DD
   pejabatPenandatangan: PejabatPenandatangan;
   petugasDitugaskan: Pegawai[]; // Maksimal 7 orang
+  spdData?: SpdData | null;
   createdAt: string;
   updatedAt: string;
 }

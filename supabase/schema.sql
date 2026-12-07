@@ -23,9 +23,14 @@ create table if not exists public.surat_tugas (
   tanggal_surat date not null,
   pejabat_penandatangan jsonb not null,
   petugas_ditugaskan jsonb not null,
+  spd_data jsonb,
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now()
 );
+
+-- Jika tabel surat_tugas sudah dibuat sebelumnya, jalankan baris berikut untuk menambah kolom SPD:
+alter table public.surat_tugas
+add column if not exists spd_data jsonb;
 
 -- 2. Buat Index untuk pencarian cepat
 create index if not exists idx_surat_tugas_nomor on public.surat_tugas (nomor_surat);
