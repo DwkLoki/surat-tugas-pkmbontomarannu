@@ -32,6 +32,11 @@ import {
   ChevronDown,
 } from "lucide-react";
 
+interface TujuanItem {
+  tujuan: string;
+  tanggal: string;
+}
+
 interface SuratFormProps {
   initialData?: SuratTugas | null;
   allSurat: SuratTugas[];
@@ -77,24 +82,41 @@ export function SuratForm({
     initialData?.maksudPerjalanan || ""
   );
 
-  // Multi-tujuan: input comma separated atau tags
-  const [tujuanInput, setTujuanInput] = useState<string>(
-    initialData?.tempatTujuan?.join(", ") || ""
+  // Multi-tujuan berpasangan: 1 desa/tempat tujuan punya 1 tanggal kunjungan
+  const [tujuanList, setTujuanList] = useState<TujuanItem[]>(() => {
+    const savedTujuan = initialData?.tempatTujuan || [];
+    const savedTanggal = initialData?.tanggalPerjalanan || [];
+    const maxLen = Math.max(savedTujuan.length, savedTanggal.length);
+
+    if (maxLen === 0) {
+      return [{ tujuan: "", tanggal: todayStr }];
+    }
+
+    return Array.from({ length: maxLen }, (_, idx) => ({
+      tujuan: savedTujuan[idx] || "",
+      tanggal: savedTanggal[idx] || savedTanggal[0] || todayStr,
+    }));
+  });
+
+  // Daftar tanggal kegiatan (1-to-1 dengan daftar tujuan)
+  const tanggalPerjalananList = useMemo(
+    () => tujuanList.map((item) => item.tanggal),
+    [tujuanList]
   );
 
-  // Multi-tanggal kegiatan
-  const [tanggalPerjalananList, setTanggalPerjalananList] = useState<string[]>(
-    initialData?.tanggalPerjalanan && initialData.tanggalPerjalanan.length > 0
-      ? initialData.tanggalPerjalanan
-      : [todayStr]
-  );
+  // Jumlah hari kegiatan unik untuk perhitungan otomatis lamanya
+  const uniqueDayCount = useMemo(() => {
+    const uniqueDates = new Set(tanggalPerjalananList.filter(Boolean));
+    return uniqueDates.size || 1;
+  }, [tanggalPerjalananList]);
 
   // Status dan nilai manual untuk kolom "lamanya"
   const initialIsManualLamanya = useMemo(() => {
     if (!initialData?.lamanya) return false;
-    const initialAuto = formatTerbilangHari(
-      initialData.tanggalPerjalanan?.length || 1
-    );
+    const uniqueInitialCount = new Set(
+      (initialData.tanggalPerjalanan || []).filter(Boolean)
+    ).size;
+    const initialAuto = formatTerbilangHari(uniqueInitialCount || 1);
     return initialData.lamanya !== initialAuto;
   }, [initialData]);
 
@@ -104,11 +126,10 @@ export function SuratForm({
     initialData?.lamanya || ""
   );
 
-  // Kalkulasi otomatis lamanya perjalanan berdasarkan jumlah tanggal kegiatan
+  // Kalkulasi otomatis lamanya perjalanan berdasarkan jumlah hari kegiatan unik
   const autoLamanya = useMemo(() => {
-    const validCount = tanggalPerjalananList.filter(Boolean).length;
-    return formatTerbilangHari(validCount || 1);
-  }, [tanggalPerjalananList]);
+    return formatTerbilangHari(uniqueDayCount);
+  }, [uniqueDayCount]);
 
   // Nilai aktif untuk lamanya perjalanan
   const activeLamanya = useMemo(() => {
@@ -163,23 +184,34 @@ export function SuratForm({
 
   const hasConflicts = conflicts.length > 0;
 
-  // Handler: Tambah tanggal perjalanan
-  const handleAddTanggal = () => {
-    setTanggalPerjalananList([...tanggalPerjalananList, todayStr]);
+  // Handler: Tambah, ubah, dan hapus pasangan tujuan + tanggal kunjungan
+  const handleAddTujuan = () => {
+    setTujuanList([...tujuanList, { tujuan: "", tanggal: todayStr }]);
   };
 
-  const handleUpdateTanggal = (index: number, val: string) => {
-    const updated = [...tanggalPerjalananList];
-    updated[index] = val;
-    setTanggalPerjalananList(updated);
+  const handleUpdateTujuan = (
+    index: number,
+    field: keyof TujuanItem,
+    val: string
+  ) => {
+    const updated = [...tujuanList];
+    updated[index] = { ...updated[index], [field]: val };
+    setTujuanList(updated);
   };
 
-  const handleRemoveTanggal = (index: number) => {
-    if (tanggalPerjalananList.length <= 1) return;
-    setTanggalPerjalananList(
-      tanggalPerjalananList.filter((_, i) => i !== index)
-    );
+  const handleRemoveTujuan = (index: number) => {
+    if (tujuanList.length <= 1) return;
+    setTujuanList(tujuanList.filter((_, i) => i !== index));
   };
+
+  const previewTujuanText = useMemo(
+    () =>
+      tujuanList
+        .map((item) => item.tujuan.trim())
+        .filter(Boolean)
+        .join(", "),
+    [tujuanList]
+  );
 
   // Handler: Tambah Petugas (Maksimal 7)
   const handleAddPetugas = () => {
@@ -226,21 +258,25 @@ export function SuratForm({
       return;
     }
 
-    if (!tujuanInput.trim()) {
-      alert("Harap masukkan tempat tujuan");
+    const cleanedTujuanList = tujuanList
+      .map((item) => ({
+        tujuan: item.tujuan.trim(),
+        tanggal: item.tanggal.trim(),
+      }))
+      .filter((item) => item.tujuan.length > 0 || item.tanggal.length > 0);
+
+    if (
+      cleanedTujuanList.length === 0 ||
+      cleanedTujuanList.some((item) => !item.tujuan || !item.tanggal)
+    ) {
+      alert(
+        "Harap lengkapi semua nama desa/tempat tujuan beserta tanggal kunjungannya"
+      );
       return;
     }
 
-    // Split tujuan berdasarkan koma
-    const tempatTujuan = tujuanInput
-      .split(",")
-      .map((t) => t.trim())
-      .filter(Boolean);
-
-    if (tempatTujuan.length === 0) {
-      alert("Harap masukkan minimal satu tempat tujuan");
-      return;
-    }
+    const tempatTujuan = cleanedTujuanList.map((item) => item.tujuan);
+    const tanggalPerjalanan = cleanedTujuanList.map((item) => item.tanggal);
 
     if (selectedPetugas.length === 0) {
       alert("Harap pilih minimal 1 petugas");
@@ -254,7 +290,7 @@ export function SuratForm({
       maksudPerjalanan: maksudPerjalanan.trim(),
       tempatTujuan,
       lamanya: activeLamanya.trim(),
-      tanggalPerjalanan: tanggalPerjalananList,
+      tanggalPerjalanan,
       dibebankanPada,
       tanggalSurat,
       pejabatPenandatangan,
@@ -552,28 +588,164 @@ export function SuratForm({
               />
             </div>
 
-            {/* Tempat Tujuan & Lamanya */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="md:col-span-2">
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Tempat Tujuan (Bisa lebih dari satu, pisahkan dengan koma)
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={tujuanInput}
-                    onChange={(e) => setTujuanInput(e.target.value)}
-                    placeholder="Contoh: Desa Untia, Desa Bontoa, Kantor BKAD Kab. Takalar"
-                    className="w-full px-3.5 py-2.5 pl-9 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition"
-                    required
-                  />
-                  <MapPin className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
+            {/* Daftar Desa / Tempat Tujuan Berpasangan dengan Tanggal Kunjungan */}
+            <div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-0 mb-3">
+                <div>
+                  <label className="text-xs font-semibold text-gray-700 flex items-center space-x-1.5">
+                    <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Desa / Tempat Tujuan &amp; Tanggal Kunjungan</span>
+                  </label>
+                  <p className="text-[11px] text-gray-500 mt-0.5">
+                    Tambahkan setiap desa/tujuan beserta tanggal kunjungannya. Di surat tugas, daftar tujuan otomatis dipisahkan tanda koma (,).
+                  </p>
                 </div>
-                <p className="text-[11px] text-gray-500 mt-1">
-                  Contoh: <em>Desa Untia, Desa Bontoa, Desa Barangmamase</em>
-                </p>
+                <button
+                  type="button"
+                  onClick={handleAddTujuan}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition border border-emerald-200 self-start sm:self-auto shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Tambah Tujuan</span>
+                </button>
               </div>
 
+              <div className="space-y-3">
+                {tujuanList.map((item, index) => {
+                  const dateConflict = conflicts.find(
+                    (c) => c.tanggal === item.tanggal
+                  );
+
+                  return (
+                    <div
+                      key={index}
+                      className={cn(
+                        "p-3 sm:p-3.5 rounded-xl border transition flex flex-col space-y-2",
+                        dateConflict
+                          ? "border-rose-400 bg-rose-50/70 shadow-xs"
+                          : "border-gray-200 bg-gray-50/70 hover:bg-white hover:border-gray-300"
+                      )}
+                    >
+                      <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
+                        <div className="flex items-center space-x-2 md:contents">
+                          <div
+                            className={cn(
+                              "w-7 h-7 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0",
+                              dateConflict ? "bg-rose-600" : "bg-emerald-600"
+                            )}
+                          >
+                            {index + 1}
+                          </div>
+
+                          {/* Input Nama Desa / Tempat Tujuan */}
+                          <div className="flex-1 relative min-w-0">
+                            <input
+                              type="text"
+                              value={item.tujuan}
+                              onChange={(e) =>
+                                handleUpdateTujuan(
+                                  index,
+                                  "tujuan",
+                                  e.target.value
+                                )
+                              }
+                              placeholder="Contoh: Desa Untia"
+                              className={cn(
+                                "w-full pl-9 pr-3.5 py-2 bg-white border rounded-lg text-xs sm:text-sm font-medium focus:ring-2 outline-hidden transition",
+                                dateConflict
+                                  ? "border-rose-300 focus:ring-rose-500"
+                                  : "border-gray-300 focus:ring-emerald-500"
+                              )}
+                              required
+                            />
+                            <MapPin
+                              className={cn(
+                                "w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+                                dateConflict ? "text-rose-500" : "text-gray-400"
+                              )}
+                            />
+                          </div>
+
+                          {/* Tombol Hapus (Tampilan Mobile) */}
+                          {tujuanList.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTujuan(index)}
+                              className="md:hidden p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition shrink-0"
+                              title="Hapus tujuan ini"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Input Tanggal Kunjungan untuk Tujuan Ini */}
+                        <div className="pl-9 md:pl-0 md:w-52 shrink-0">
+                          <label className="block md:hidden text-[11px] font-medium text-gray-500 mb-1">
+                            Tanggal Kunjungan
+                          </label>
+                          <input
+                            type="date"
+                            value={item.tanggal}
+                            onChange={(e) =>
+                              handleUpdateTujuan(
+                                index,
+                                "tanggal",
+                                e.target.value
+                              )
+                            }
+                            aria-label={`Tanggal kunjungan tujuan ${index + 1}`}
+                            className={cn(
+                              "w-full px-3 py-2 bg-white border rounded-lg text-xs sm:text-sm focus:ring-2 outline-hidden transition",
+                              dateConflict
+                                ? "border-rose-400 bg-rose-50 text-rose-950 focus:ring-rose-500 font-semibold"
+                                : "border-gray-300 focus:ring-emerald-500"
+                            )}
+                            required
+                          />
+                        </div>
+
+                        {/* Tombol Hapus (Tampilan Desktop) */}
+                        {tujuanList.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTujuan(index)}
+                            className="hidden md:block p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition self-center shrink-0"
+                            title="Hapus tujuan ini"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {dateConflict && (
+                        <div className="ml-0 md:ml-10 flex items-center space-x-1.5 text-xs font-semibold text-rose-700 bg-rose-100/80 px-2.5 py-1 rounded-lg">
+                          <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Tanggal bentrok: {dateConflict.petugasNama} sudah
+                            bertugas pada{" "}
+                            <u>{formatTanggalIndo(dateConflict.tanggal)}</u>{" "}
+                            (No: {dateConflict.nomorSurat}).
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {previewTujuanText && (
+                <p className="text-[11px] text-gray-500 mt-2">
+                  Tampilan pada surat tugas:{" "}
+                  <span className="font-semibold text-gray-700">
+                    {previewTujuanText}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {/* Lamanya, Sumber Dana & Pejabat Penandatangan */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-semibold text-gray-700">
@@ -625,70 +797,11 @@ export function SuratForm({
                       Mode manual aktif.
                     </span>
                   ) : (
-                    <span>
-                      Otomatis: {tanggalPerjalananList.length} hari kegiatan.
-                    </span>
+                    <span>Otomatis: {uniqueDayCount} hari kegiatan.</span>
                   )}
                 </p>
               </div>
-            </div>
 
-            {/* Multi-Tanggal Perjalanan */}
-            <div className="p-4 rounded-xl border border-gray-200 bg-gray-50/50">
-              <div className="flex items-center justify-between mb-3">
-                <label className="text-xs font-semibold text-gray-700 flex items-center space-x-1.5">
-                  <Calendar className="w-4 h-4 text-emerald-600" />
-                  <span>Tanggal / Jadwal Perjalanan (Bisa Lebih Dari 1 Tanggal)</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handleAddTanggal}
-                  className="inline-flex items-center space-x-1 text-xs font-bold text-emerald-600 hover:text-emerald-700"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Tanggal</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                {tanggalPerjalananList.map((tgl, idx) => {
-                  const dateHasConflict = conflicts.some(
-                    (c) => c.tanggal === tgl
-                  );
-
-                  return (
-                    <div key={idx} className="flex items-center space-x-2">
-                      <input
-                        type="date"
-                        value={tgl}
-                        onChange={(e) =>
-                          handleUpdateTanggal(idx, e.target.value)
-                        }
-                        className={cn(
-                          "w-full px-3 py-2 bg-white border rounded-lg text-sm focus:ring-2 outline-hidden",
-                          dateHasConflict
-                            ? "border-rose-400 bg-rose-50 text-rose-950 focus:ring-rose-500"
-                            : "border-gray-300 focus:ring-emerald-500"
-                        )}
-                        required
-                      />
-                      {tanggalPerjalananList.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTanggal(idx)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Sumber Dana & Pejabat Penandatangan */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
                   Dibebankan Pada (Sumber Dana)

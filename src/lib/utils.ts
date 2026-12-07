@@ -92,11 +92,11 @@ export function formatTanggalIndo(dateStr: string): string {
  */
 export function formatDaftarTanggal(dates: string[]): string {
   if (!dates || dates.length === 0) return "";
-  if (dates.length === 1) return formatTanggalIndo(dates[0]);
+  const uniqueSorted = Array.from(new Set(dates.filter(Boolean))).sort();
+  if (uniqueSorted.length === 0) return "";
+  if (uniqueSorted.length === 1) return formatTanggalIndo(uniqueSorted[0]);
 
-  // Urutkan tanggal
-  const sorted = [...dates].sort();
-  return sorted.map((d) => formatTanggalIndo(d)).join(", ");
+  return uniqueSorted.map((d) => formatTanggalIndo(d)).join(", ");
 }
 
 /**
@@ -138,9 +138,9 @@ export function checkScheduleConflicts(
   const conflicts: ScheduleConflict[] = [];
 
   const otherSurat = existingSuratList.filter((s) => s.id !== currentSuratId);
+  const uniqueDates = Array.from(new Set(selectedDates.filter(Boolean)));
 
-  for (const date of selectedDates) {
-    if (!date) continue;
+  for (const date of uniqueDates) {
 
     for (const petugas of selectedPetugas) {
       if (!petugas || !petugas.id) continue;
