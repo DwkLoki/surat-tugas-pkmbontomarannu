@@ -10,7 +10,7 @@ import {
   DAFTAR_SUMBER_DANA,
   SumberDana,
 } from "@/types/surat";
-import { MASTER_PEGAWAI } from "@/data/pegawai";
+import { MASTER_PEGAWAI, DAFTAR_JABATAN } from "@/data/pegawai";
 import { DAFTAR_PENANDATANGAN } from "@/data/penandatangan";
 import {
   generateNomorSurat,
@@ -231,7 +231,13 @@ export function SuratForm({
     const pegawai = MASTER_PEGAWAI.find((p) => p.id === pegawaiId);
     if (!pegawai) return;
     const updated = [...selectedPetugas];
-    updated[index] = pegawai;
+    updated[index] = { ...pegawai };
+    setSelectedPetugas(updated);
+  };
+
+  const handleSelectJabatan = (index: number, jabatan: string) => {
+    const updated = [...selectedPetugas];
+    updated[index] = { ...updated[index], jabatan };
     setSelectedPetugas(updated);
   };
 
@@ -438,7 +444,7 @@ export function SuratForm({
                 <span>Pegawai yang Ditugaskan (Maksimal 7 Orang)</span>
               </h3>
               <p className="text-xs text-gray-500 mt-0.5">
-                Pilih dari daftar master staf puskesmas untuk mencegah salah ketik nama atau NIP.
+                Pilih nama petugas terlebih dahulu (NIP otomatis menyesuaikan), lalu pilih jabatan petugas.
               </p>
             </div>
             {selectedPetugas.length < 7 && (
@@ -470,7 +476,7 @@ export function SuratForm({
                       : "border-gray-200 bg-gray-50/70 hover:bg-white hover:border-gray-300"
                   )}
                 >
-                  <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-4">
+                  <div className="flex flex-col md:flex-row md:items-center gap-2 md:gap-3">
                     <div className="flex items-center space-x-2 md:contents">
                       <div
                         className={cn(
@@ -481,13 +487,14 @@ export function SuratForm({
                         {index + 1}
                       </div>
 
-                      {/* Dropdown Master Pegawai */}
+                      {/* Dropdown 1: Nama Petugas (NIP otomatis berpasangan) */}
                       <div className="flex-1 relative min-w-0">
                         <select
                           value={petugas.id}
                           onChange={(e) =>
                             handleSelectPetugas(index, e.target.value)
                           }
+                          aria-label={`Nama petugas ${index + 1}`}
                           className={cn(
                             "appearance-none w-full pl-3.5 pr-9 py-2 bg-white border rounded-lg text-xs sm:text-sm font-medium focus:ring-2 outline-hidden cursor-pointer transition truncate",
                             employeeConflict
@@ -497,9 +504,12 @@ export function SuratForm({
                         >
                           {MASTER_PEGAWAI.map((m) => (
                             <option key={m.id} value={m.id}>
-                              {m.nama} — {m.jabatan}
+                              {m.nama}
                             </option>
                           ))}
+                          {!MASTER_PEGAWAI.some((m) => m.id === petugas.id) && (
+                            <option value={petugas.id}>{petugas.nama}</option>
+                          )}
                         </select>
                         <ChevronDown
                           className={cn(
@@ -522,13 +532,53 @@ export function SuratForm({
                       )}
                     </div>
 
-                    {/* Readonly Info: NIP & Jabatan */}
-                    <div className="text-xs text-gray-600 pl-9 md:pl-0 md:w-64 truncate">
-                      <span className="font-semibold text-gray-800">
-                        NIP: {petugas.nip || "-"}
+                    {/* Dropdown 2: Jabatan Petugas */}
+                    <div className="pl-9 md:pl-0 md:w-52 lg:w-60 shrink-0">
+                      <label className="block md:hidden text-[11px] font-medium text-gray-500 mb-1">
+                        Jabatan
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={petugas.jabatan}
+                          onChange={(e) =>
+                            handleSelectJabatan(index, e.target.value)
+                          }
+                          aria-label={`Jabatan petugas ${index + 1}`}
+                          className={cn(
+                            "appearance-none w-full pl-3 pr-8 py-2 bg-white border rounded-lg text-xs sm:text-sm font-medium focus:ring-2 outline-hidden cursor-pointer transition truncate",
+                            employeeConflict
+                              ? "border-rose-300 focus:ring-rose-500 text-rose-950"
+                              : "border-gray-300 focus:ring-emerald-500"
+                          )}
+                        >
+                          {DAFTAR_JABATAN.map((jabatan) => (
+                            <option key={jabatan} value={jabatan}>
+                              {jabatan}
+                            </option>
+                          ))}
+                          {!DAFTAR_JABATAN.includes(petugas.jabatan) && (
+                            <option value={petugas.jabatan}>
+                              {petugas.jabatan}
+                            </option>
+                          )}
+                        </select>
+                        <ChevronDown
+                          className={cn(
+                            "w-4 h-4 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none",
+                            employeeConflict ? "text-rose-500" : "text-gray-400"
+                          )}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Readonly Info: NIP Otomatis Berpasangan dengan Nama */}
+                    <div className="text-xs text-gray-600 pl-9 md:pl-0 md:w-44 lg:w-48 shrink-0">
+                      <span className="text-gray-400 md:block md:text-[10px] md:uppercase md:tracking-wider md:leading-tight">
+                        NIP<span className="md:hidden">: </span>
                       </span>
-                      <br />
-                      <span className="text-gray-500">{petugas.jabatan}</span>
+                      <span className="font-semibold text-gray-800 whitespace-nowrap">
+                        {petugas.nip || "-"}
+                      </span>
                     </div>
 
                     {/* Tombol Hapus (Tampilan Desktop) */}

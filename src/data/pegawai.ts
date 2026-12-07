@@ -553,3 +553,10 @@ export const MASTER_PEGAWAI: Pegawai[] = [
     pangkatGol: "-",
   },
 ];
+
+/**
+ * Daftar unik jabatan pegawai UPT Puskesmas Bontomarannu (urut abjad A-Z)
+ */
+export const DAFTAR_JABATAN: string[] = Array.from(
+  new Set(MASTER_PEGAWAI.map((p) => p.jabatan))
+).sort((a, b) => a.localeCompare(b, "id", { sensitivity: "base" }));
