@@ -30,9 +30,9 @@ body {
   animation: shake 0.4s ease-in-out;
 }
 
-/* PRINT CSS CONFIGURATION FOR SURAT DINAS */
+/* PRINT CSS CONFIGURATION FOR SURAT DINAS (F4 / Folio: 215mm x 330mm) */
 @page {
-  size: A4 portrait;
+  size: 215mm 330mm;
   margin: 12mm 15mm 12mm 15mm;
 }
 

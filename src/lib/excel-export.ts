@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import type { PaperSize } from "exceljs";
 import { SuratTugas } from "@/types/surat";
 import { formatTanggalIndo, formatDaftarTanggal } from "./utils";
 
@@ -14,7 +15,8 @@ export async function exportSuratToExcel(surat: SuratTugas): Promise<void> {
 
   const worksheet = workbook.addWorksheet("SURAT TUGAS", {
     pageSetup: {
-      paperSize: 9, // A4
+      // OOXML paperSize 14 = Folio (8.5" x 13" / 215.9mm x 330.2mm, standar F4)
+      paperSize: 14 as unknown as PaperSize,
       orientation: "portrait",
       margins: {
         left: 0.7,
