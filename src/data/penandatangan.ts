@@ -10,9 +10,9 @@ export const DAFTAR_PENANDATANGAN: PejabatPenandatangan[] = [
   },
   {
     id: "ttd-2",
-    nama: "MANSYUR, S.Sos",
-    nip: "19820415 200801 1 012",
-    jabatan: "Kasubag TU / Plh. Kepala UPT Puskesmas Bontomarannu",
-    pangkatGol: "Penata / III.c",
+    nama: "Muh. Ramli, S.Kep",
+    nip: "19840612 201001 1 015",
+    jabatan: "Penanggung Jawab Manajemen",
+    pangkatGol: "Penata Tk I / III.d",
   },
 ];
