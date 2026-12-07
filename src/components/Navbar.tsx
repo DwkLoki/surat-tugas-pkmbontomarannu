@@ -2,11 +2,11 @@
 
 import React from "react";
 import Image from "next/image";
-import { FileText, PlusCircle, Lock } from "lucide-react";
+import { FileText, PlusCircle, Lock, FileSpreadsheet } from "lucide-react";
 
 interface NavbarProps {
-  currentTab: "list" | "create" | "detail" | "spd";
-  onTabChange: (tab: "list" | "create") => void;
+  currentTab: "list" | "create" | "detail" | "spd" | "rekap";
+  onTabChange: (tab: "list" | "create" | "rekap") => void;
   onLogout?: () => void;
 }
 
@@ -54,6 +54,21 @@ export function Navbar({ currentTab, onTabChange, onLogout }: NavbarProps) {
               <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span>
                 Daftar<span className="hidden sm:inline"> Surat</span>
+              </span>
+            </button>
+
+            {/* Tombol Rekap Bulanan SPD */}
+            <button
+              onClick={() => onTabChange("rekap")}
+              className={`flex items-center space-x-1 sm:space-x-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold transition ${
+                currentTab === "rekap"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+              }`}
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>
+                Rekap<span className="hidden sm:inline"> SPD</span>
               </span>
             </button>
 

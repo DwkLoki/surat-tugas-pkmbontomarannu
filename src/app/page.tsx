@@ -6,6 +6,7 @@ import { SuratTable } from "@/components/SuratTable";
 import { SuratForm } from "@/components/SuratForm";
 import { SuratDetailView } from "@/components/SuratDetailView";
 import { SpdView } from "@/components/SpdView";
+import { RekapView } from "@/components/RekapView";
 import { DeleteModal } from "@/components/DeleteModal";
 import { PinLogin } from "@/components/PinLogin";
 import { useIsMounted, useIsAuthenticated, clearAuthSession } from "@/lib/auth";
@@ -24,7 +25,7 @@ import { Loader2 } from "lucide-react";
 
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<
-    "list" | "create" | "detail" | "spd"
+    "list" | "create" | "detail" | "spd" | "rekap"
   >("list");
   const [suratList, setSuratList] = useState<SuratTugas[]>([]);
   const [selectedSurat, setSelectedSurat] = useState<SuratTugas | null>(null);
@@ -243,6 +244,8 @@ export default function HomePage() {
         onTabChange={(tab) => {
           if (tab === "create") {
             handleOpenCreate();
+          } else if (tab === "rekap") {
+            setActiveTab("rekap");
           } else {
             setActiveTab("list");
           }
@@ -309,6 +312,16 @@ export default function HomePage() {
                 onSaveSpd={handleSaveSpd}
                 onBack={() => setActiveTab("list")}
                 onViewSuratTugas={() => setActiveTab("detail")}
+              />
+            )}
+
+            {activeTab === "rekap" && (
+              <RekapView
+                suratList={suratList}
+                onOpenSpdBySuratId={(suratId) => {
+                  const found = suratList.find((s) => s.id === suratId);
+                  if (found) handleOpenSpd(found);
+                }}
               />
             )}
           </>
