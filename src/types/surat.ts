@@ -14,12 +14,13 @@ export interface PejabatPenandatangan {
   pangkatGol: string;
 }
 
-export type SumberDana =
-  | "JKN Kapitasi"
-  | "BOK (Non Fisik)"
-  | "DAK Fisik"
-  | "APBD"
-  | "Lainnya";
+export const DAFTAR_SUMBER_DANA = [
+  "JKN Kapitasi",
+  "BOK DAK Non Fisik",
+  "Lainnya",
+] as const;
+
+export type SumberDana = (typeof DAFTAR_SUMBER_DANA)[number];
 
 export interface SuratTugas {
   id: string;

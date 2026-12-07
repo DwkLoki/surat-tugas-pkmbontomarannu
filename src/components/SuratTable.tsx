@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { SuratTugas } from "@/types/surat";
+import { SuratTugas, DAFTAR_SUMBER_DANA } from "@/types/surat";
 import { formatTanggalIndo, formatDaftarTanggal } from "@/lib/utils";
 import {
   FileText,
@@ -109,7 +109,7 @@ export function SuratTable({
               {totalBok}
             </div>
             <div className="text-xs text-gray-500 font-medium">
-              Sumber Dana BOK / Non Fisik
+              Sumber Dana BOK DAK Non Fisik
             </div>
           </div>
         </div>
@@ -140,11 +140,11 @@ export function SuratTable({
                 className="w-full md:w-auto appearance-none pl-3 pr-8 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden cursor-pointer transition truncate"
               >
                 <option value="ALL">Semua Sumber Dana</option>
-                <option value="JKN Kapitasi">JKN Kapitasi</option>
-                <option value="BOK (Non Fisik)">BOK (Non Fisik)</option>
-                <option value="DAK Fisik">DAK Fisik</option>
-                <option value="APBD">APBD</option>
-                <option value="Lainnya">Lainnya</option>
+                {DAFTAR_SUMBER_DANA.map((dana) => (
+                  <option key={dana} value={dana}>
+                    {dana}
+                  </option>
+                ))}
               </select>
               <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-gray-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>

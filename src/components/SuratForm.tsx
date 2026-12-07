@@ -7,6 +7,8 @@ import {
   Pegawai,
   PejabatPenandatangan,
   ScheduleConflict,
+  DAFTAR_SUMBER_DANA,
+  SumberDana,
 } from "@/types/surat";
 import { MASTER_PEGAWAI } from "@/data/pegawai";
 import { DAFTAR_PENANDATANGAN } from "@/data/penandatangan";
@@ -117,7 +119,7 @@ export function SuratForm({
   }, [isManualLamanya, customLamanya, autoLamanya]);
 
   const [dibebankanPada, setDibebankanPada] = useState<string>(
-    initialData?.dibebankanPada || "JKN Kapitasi"
+    initialData?.dibebankanPada || DAFTAR_SUMBER_DANA[0]
   );
 
   const [pejabatPenandatangan, setPejabatPenandatangan] =
@@ -697,11 +699,16 @@ export function SuratForm({
                     onChange={(e) => setDibebankanPada(e.target.value)}
                     className="appearance-none w-full pl-3.5 pr-10 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition font-medium cursor-pointer"
                   >
-                    <option value="JKN Kapitasi">JKN Kapitasi</option>
-                    <option value="BOK (Non Fisik)">BOK (Non Fisik)</option>
-                    <option value="DAK Fisik">DAK Fisik</option>
-                    <option value="APBD">APBD</option>
-                    <option value="Lainnya">Lainnya</option>
+                    {DAFTAR_SUMBER_DANA.map((dana) => (
+                      <option key={dana} value={dana}>
+                        {dana}
+                      </option>
+                    ))}
+                    {!DAFTAR_SUMBER_DANA.includes(
+                      dibebankanPada as SumberDana
+                    ) && (
+                      <option value={dibebankanPada}>{dibebankanPada}</option>
+                    )}
                   </select>
                   <ChevronDown className="w-4 h-4 text-gray-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
