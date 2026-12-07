@@ -2,6 +2,11 @@ import { SuratTugas, SuratTugasInput } from "@/types/surat";
 import { supabase, isSupabaseConfigured } from "./supabase";
 import { MASTER_PEGAWAI } from "@/data/pegawai";
 import { DAFTAR_PENANDATANGAN } from "@/data/penandatangan";
+import {
+  getDateSlotInfo,
+  validateNomorUrutSelection,
+  getYearFromDate,
+} from "./nomor-surat";
 
 const LOCAL_STORAGE_KEY = "surat_tugas_puskesmas_bomar";
 
@@ -143,10 +148,47 @@ export async function getSuratById(id: string): Promise<SuratTugas | null> {
   return local.find((s) => s.id === id) || null;
 }
 
+function getTodayDateString(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+async function assertNomorUrutAvailable(
+  input: SuratTugasInput,
+  excludeId?: string
+): Promise<void> {
+  const allSurat = await getSuratList();
+  const original = excludeId
+    ? allSurat.find((s) => s.id === excludeId)
+    : undefined;
+
+  const validation = validateNomorUrutSelection(
+    allSurat,
+    input.tanggalSurat,
+    input.nomorUrut,
+    {
+      excludeSuratId: excludeId,
+      originalTanggal: original?.tanggalSurat,
+      originalNomorUrut: original?.nomorUrut,
+    }
+  );
+
+  if (!validation.valid) {
+    throw new Error(
+      validation.message || "Nomor urut surat tidak tersedia atau duplikat."
+    );
+  }
+}
+
 /**
  * Buat surat tugas baru
  */
 export async function createSurat(input: SuratTugasInput): Promise<SuratTugas> {
+  await assertNomorUrutAvailable(input);
+
   if (isSupabaseConfigured && supabase) {
     try {
       const dbPayload = {
@@ -188,6 +230,8 @@ export async function updateSurat(
   id: string,
   input: SuratTugasInput
 ): Promise<SuratTugas> {
+  await assertNomorUrutAvailable(input, id);
+
   if (isSupabaseConfigured && supabase) {
     try {
       const dbPayload = mapToDb(input);
@@ -252,19 +296,17 @@ export async function deleteSurat(id: string): Promise<boolean> {
 }
 
 /**
- * Dapatkan nomor urut berikutnya berdasarkan tahun
+ * Dapatkan nomor urut berikutnya berdasarkan tanggal & aturan blok 30 nomor/hari aktif
  */
-export async function getNextNomorUrut(year: number): Promise<number> {
+export async function getNextNomorUrut(
+  year: number,
+  targetDate?: string
+): Promise<number> {
   const allSurat = await getSuratList();
-  const yearSurat = allSurat.filter((s) => {
-    const y = s.tanggalSurat ? new Date(s.tanggalSurat).getFullYear() : null;
-    return y === year;
-  });
+  const today = getTodayDateString();
+  const dateStr =
+    targetDate || (getYearFromDate(today) === year ? today : `${year}-01-01`);
 
-  if (yearSurat.length === 0) {
-    return 1;
-  }
-
-  const maxUrut = Math.max(...yearSurat.map((s) => s.nomorUrut || 0));
-  return maxUrut + 1;
+  const slotInfo = getDateSlotInfo(allSurat, dateStr);
+  return slotInfo.nextAvailable ?? slotInfo.rangeEnd;
 }

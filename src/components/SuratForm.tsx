@@ -20,9 +20,16 @@ import {
   cn,
 } from "@/lib/utils";
 import {
+  getDateSlotInfo,
+  validateNomorUrutSelection,
+  formatPadNomor,
+  MAX_SURAT_PER_HARI,
+} from "@/lib/nomor-surat";
+import {
   AlertTriangle,
   Calendar,
   Check,
+  Hash,
   Plus,
   Trash2,
   MapPin,
@@ -39,6 +46,7 @@ interface TujuanItem {
 
 interface SuratFormProps {
   initialData?: SuratTugas | null;
+  initialPreset?: { tanggalSurat: string; nomorUrut: number } | null;
   allSurat: SuratTugas[];
   nextNomorUrut: number;
   onSubmit: (data: SuratTugasInput) => Promise<void>;
@@ -48,6 +56,7 @@ interface SuratFormProps {
 
 export function SuratForm({
   initialData,
+  initialPreset,
   allSurat,
   nextNomorUrut,
   onSubmit,
@@ -64,11 +73,11 @@ export function SuratForm({
   }, []);
 
   // Form States
-  const [nomorUrut, setNomorUrut] = useState<number>(
-    initialData?.nomorUrut || nextNomorUrut
-  );
   const [tanggalSurat, setTanggalSurat] = useState<string>(
-    initialData?.tanggalSurat || todayStr
+    initialData?.tanggalSurat || initialPreset?.tanggalSurat || todayStr
+  );
+  const [nomorUrut, setNomorUrut] = useState<number>(
+    initialData?.nomorUrut ?? initialPreset?.nomorUrut ?? nextNomorUrut
   );
   const [isManualNomor, setIsManualNomor] = useState<boolean>(false);
   const [customNomorSurat, setCustomNomorSurat] = useState<string>(
@@ -172,6 +181,45 @@ export function SuratForm({
     tanggalSurat,
   ]);
 
+  // Info slot blok 30 nomor/hari & validasi nomor anti-dobel
+  const slotInfo = useMemo(
+    () => getDateSlotInfo(allSurat, tanggalSurat, initialData?.id),
+    [allSurat, tanggalSurat, initialData?.id]
+  );
+
+  const nomorValidation = useMemo(
+    () =>
+      validateNomorUrutSelection(allSurat, tanggalSurat, nomorUrut, {
+        excludeSuratId: initialData?.id,
+        originalTanggal: initialData?.tanggalSurat,
+        originalNomorUrut: initialData?.nomorUrut,
+      }),
+    [
+      allSurat,
+      tanggalSurat,
+      nomorUrut,
+      initialData?.id,
+      initialData?.tanggalSurat,
+      initialData?.nomorUrut,
+    ]
+  );
+
+  const hasNomorError = !nomorValidation.valid;
+
+  const handleTanggalSuratChange = (newDate: string) => {
+    setTanggalSurat(newDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) return;
+
+    if (!initialData || newDate !== initialData.tanggalSurat) {
+      const nextSlot = getDateSlotInfo(allSurat, newDate, initialData?.id);
+      if (nextSlot.nextAvailable !== null) {
+        setNomorUrut(nextSlot.nextAvailable);
+      }
+    } else if (initialData) {
+      setNomorUrut(initialData.nomorUrut);
+    }
+  };
+
   // Cek bentrok jadwal (1 orang 1 kegiatan per hari)
   const conflicts: ScheduleConflict[] = useMemo(() => {
     return checkScheduleConflicts(
@@ -183,6 +231,7 @@ export function SuratForm({
   }, [allSurat, selectedPetugas, tanggalPerjalananList, initialData?.id]);
 
   const hasConflicts = conflicts.length > 0;
+  const isFormBlocked = hasConflicts || hasNomorError;
 
   // Handler: Tambah, ubah, dan hapus pasangan tujuan + tanggal kunjungan
   const handleAddTujuan = () => {
@@ -249,6 +298,16 @@ export function SuratForm({
   // Submit Handler
   const handleSubmitForm = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Blokir jika penomoran tidak valid / duplikat / kuota penuh
+    if (hasNomorError) {
+      alert(
+        "Tidak dapat menyimpan surat tugas!\n\n" +
+          (nomorValidation.message ||
+            "Nomor urut surat tidak tersedia atau kuota tanggal sudah penuh.")
+      );
+      return;
+    }
 
     // Blokir jika ada bentrok jadwal
     if (hasConflicts) {
@@ -344,13 +403,13 @@ export function SuratForm({
                 <input
                   type="date"
                   value={tanggalSurat}
-                  onChange={(e) => setTanggalSurat(e.target.value)}
+                  onChange={(e) => handleTanggalSuratChange(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition"
                   required
                 />
               </div>
               <p className="text-[11px] text-gray-500 mt-1">
-                Default tanggal hari ini, dapat diedit jika backdate.
+                Default hari ini, ubah tanggal untuk pilih slot *backdate*.
               </p>
             </div>
 
@@ -364,11 +423,21 @@ export function SuratForm({
                 min="1"
                 value={nomorUrut}
                 onChange={(e) => setNomorUrut(parseInt(e.target.value, 10) || 1)}
-                className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition"
+                className={cn(
+                  "w-full px-3.5 py-2.5 border rounded-xl text-sm focus:ring-2 outline-hidden transition",
+                  hasNomorError
+                    ? "bg-rose-50 border-rose-400 text-rose-950 focus:ring-rose-500 font-semibold"
+                    : "bg-gray-50 border-gray-300 focus:ring-emerald-500 focus:bg-white"
+                )}
                 required
               />
               <p className="text-[11px] text-gray-500 mt-1">
-                Otomatis dihitung dari surat terakhir tahun ini.
+                Blok tanggal ini:{" "}
+                <strong className="text-gray-700">
+                  {formatPadNomor(slotInfo.rangeStart)} –{" "}
+                  {formatPadNomor(slotInfo.rangeEnd)}
+                </strong>{" "}
+                (maks {MAX_SURAT_PER_HARI}/hari).
               </p>
             </div>
 
@@ -410,6 +479,85 @@ export function SuratForm({
                 Format: <code>01 / PKM-BM / X / 2026</code>
               </p>
             </div>
+          </div>
+
+          {/* Panel Slot Kosong & Validasi Nomor Anti-Dobel */}
+          <div
+            className={cn(
+              "mt-4 p-3.5 rounded-xl border space-y-2.5",
+              hasNomorError
+                ? "bg-rose-50 border-rose-300"
+                : "bg-emerald-50/60 border-emerald-200"
+            )}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div className="flex items-center space-x-2 text-xs font-bold text-gray-800">
+                <Hash
+                  className={cn(
+                    "w-4 h-4 shrink-0",
+                    hasNomorError ? "text-rose-600" : "text-emerald-600"
+                  )}
+                />
+                <span>
+                  Slot Penomoran {formatTanggalIndo(tanggalSurat)} (Blok{" "}
+                  {formatPadNomor(slotInfo.rangeStart)}–
+                  {formatPadNomor(slotInfo.rangeEnd)})
+                </span>
+              </div>
+              <div className="text-[11px] font-semibold">
+                {slotInfo.isFull ? (
+                  <span className="text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full">
+                    Kuota Penuh ({MAX_SURAT_PER_HARI}/{MAX_SURAT_PER_HARI})
+                  </span>
+                ) : (
+                  <span className="text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                    Terpakai {slotInfo.usedNumbers.length}/{MAX_SURAT_PER_HARI}{" "}
+                    &bull; {slotInfo.availableNumbers.length} Slot Kosong
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {slotInfo.isSharedBlock && !slotInfo.isFull && (
+              <p className="text-[11px] text-amber-700 font-medium">
+                Tanggal ini belum memiliki blok tersendiri; menggunakan sisa slot kosong sebelum tanggal berikutnya agar urutan nomor tetap kronologis.
+              </p>
+            )}
+
+            {hasNomorError && (
+              <div className="flex items-start space-x-1.5 text-xs font-semibold text-rose-700 bg-rose-100/80 px-2.5 py-1.5 rounded-lg">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{nomorValidation.message}</span>
+              </div>
+            )}
+
+            {!slotInfo.isFull && slotInfo.availableNumbers.length > 0 && (
+              <div>
+                <p className="text-[11px] text-gray-600 mb-1.5">
+                  Pilih nomor urut yang masih tersedia pada blok ini:
+                </p>
+                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                  {slotInfo.availableNumbers.map((num) => {
+                    const isSelected = nomorUrut === num;
+                    return (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => setNomorUrut(num)}
+                        className={cn(
+                          "px-2 py-0.5 rounded-md text-[11px] font-mono font-bold border transition cursor-pointer",
+                          isSelected
+                            ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                            : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                        )}
+                      >
+                        #{formatPadNomor(num)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Nomor DPA */}
@@ -941,7 +1089,12 @@ export function SuratForm({
         <div className="pt-4 border-t border-gray-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
           {/* Status teks info */}
           <div className="text-xs font-medium">
-            {hasConflicts ? (
+            {hasNomorError ? (
+              <span className="text-rose-600 flex items-center space-x-1.5 font-bold">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>Harap perbaiki nomor surat atau pilih tanggal lain yang masih kosong.</span>
+              </span>
+            ) : hasConflicts ? (
               <span className="text-rose-600 flex items-center space-x-1.5 font-bold">
                 <AlertTriangle className="w-4 h-4 shrink-0" />
                 <span>Harap selesaikan jadwal bentrok sebelum menyimpan.</span>
@@ -949,7 +1102,7 @@ export function SuratForm({
             ) : (
               <span className="text-emerald-700 flex items-center space-x-1.5">
                 <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Tidak ada bentrok jadwal, siap disimpan.</span>
+                <span>Nomor surat tersedia &amp; tidak ada bentrok jadwal.</span>
               </span>
             )}
           </div>
@@ -965,20 +1118,22 @@ export function SuratForm({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || hasConflicts}
+              disabled={isSubmitting || isFormBlocked}
               title={
-                hasConflicts
+                hasNomorError
+                  ? "Tombol dinonaktifkan karena nomor surat tidak valid / kuota tanggal penuh"
+                  : hasConflicts
                   ? "Tombol dinonaktifkan karena terdapat bentrok jadwal pegawai"
                   : undefined
               }
               className={cn(
                 "w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center space-x-2 text-center",
-                hasConflicts
+                isFormBlocked
                   ? "bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed shadow-none"
                   : "bg-emerald-600 hover:bg-emerald-700 text-white hover:shadow-lg disabled:opacity-50"
               )}
             >
-              {hasConflicts ? (
+              {isFormBlocked ? (
                 <ShieldAlert className="w-4 h-4 text-rose-500 shrink-0" />
               ) : (
                 <Check className="w-4 h-4 shrink-0" />
@@ -986,6 +1141,8 @@ export function SuratForm({
               <span className="truncate">
                 {isSubmitting
                   ? "Menyimpan..."
+                  : hasNomorError
+                  ? "Nomor Tidak Tersedia"
                   : hasConflicts
                   ? "Jadwal Bentrok (Perlu Diperbaiki)"
                   : initialData

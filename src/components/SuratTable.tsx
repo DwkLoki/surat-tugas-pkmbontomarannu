@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from "react";
 import { SuratTugas, DAFTAR_SUMBER_DANA } from "@/types/surat";
 import { formatTanggalIndo, formatDaftarTanggal } from "@/lib/utils";
+import { getEmptySlotBlocks } from "@/lib/nomor-surat";
+import { NomorKosongModal } from "./NomorKosongModal";
 import {
   FileText,
   Printer,
@@ -17,6 +19,7 @@ import {
   Layers,
   Clock,
   ChevronDown,
+  Hash,
 } from "lucide-react";
 
 interface SuratTableProps {
@@ -26,6 +29,7 @@ interface SuratTableProps {
   onDelete: (surat: SuratTugas) => void;
   onDownloadExcel: (surat: SuratTugas) => void;
   onCreateNew: () => void;
+  onUseEmptySlot: (tanggalSurat: string, nomorUrut: number) => void;
 }
 
 export function SuratTable({
@@ -35,9 +39,19 @@ export function SuratTable({
   onDelete,
   onDownloadExcel,
   onCreateNew,
+  onUseEmptySlot,
 }: SuratTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedDana, setSelectedDana] = useState<string>("ALL");
+  const [isEmptySlotModalOpen, setIsEmptySlotModalOpen] = useState(false);
+
+  const totalEmptySlots = useMemo(() => {
+    const currentYear = new Date().getFullYear();
+    return getEmptySlotBlocks(suratList, currentYear).reduce(
+      (sum, b) => sum + b.availableNumbers.length,
+      0
+    );
+  }, [suratList]);
 
   // Filtering
   const filteredList = useMemo(() => {
@@ -129,9 +143,9 @@ export function SuratTable({
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
         </div>
 
-        {/* Filter Sumber Dana & Tombol Buat */}
-        <div className="flex items-center space-x-2 sm:space-x-3 justify-between md:justify-end">
-          <div className="flex items-center space-x-1.5 sm:space-x-2 flex-1 md:flex-initial min-w-0">
+        {/* Filter Sumber Dana & Tombol Aksi */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 justify-between md:justify-end">
+          <div className="flex items-center space-x-1.5 sm:space-x-2 flex-1 md:flex-initial min-w-[160px]">
             <Filter className="w-4 h-4 text-gray-400 shrink-0" />
             <div className="relative flex-1 md:flex-initial min-w-0">
               <select
@@ -150,12 +164,29 @@ export function SuratTable({
             </div>
           </div>
 
-          <button
-            onClick={onCreateNew}
-            className="px-3 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition shrink-0 flex items-center space-x-1"
-          >
-            <span>+ Buat Surat</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsEmptySlotModalOpen(true)}
+              className="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold rounded-xl transition shrink-0 flex items-center space-x-1.5"
+              title="Cek dan gunakan nomor surat kosong dari hari sebelumnya"
+            >
+              <Hash className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
+              <span>Nomor Kosong</span>
+              {totalEmptySlots > 0 && (
+                <span className="px-1.5 py-0.5 bg-amber-200/80 text-amber-900 rounded-full text-[10px] font-extrabold leading-none">
+                  {totalEmptySlots}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={onCreateNew}
+              className="px-3 sm:px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition shrink-0 flex items-center space-x-1"
+            >
+              <span>+ Buat Surat</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -416,6 +447,14 @@ export function SuratTable({
           </>
         )}
       </div>
+
+      {/* Modal Daftar Nomor Kosong */}
+      <NomorKosongModal
+        isOpen={isEmptySlotModalOpen}
+        onClose={() => setIsEmptySlotModalOpen(false)}
+        suratList={suratList}
+        onUseSlot={onUseEmptySlot}
+      />
     </div>
   );
 }

@@ -24,6 +24,10 @@ export default function HomePage() {
   const [suratList, setSuratList] = useState<SuratTugas[]>([]);
   const [selectedSurat, setSelectedSurat] = useState<SuratTugas | null>(null);
   const [editingSurat, setEditingSurat] = useState<SuratTugas | null>(null);
+  const [prefillSlot, setPrefillSlot] = useState<{
+    tanggalSurat: string;
+    nomorUrut: number;
+  } | null>(null);
   const [deletingSurat, setDeletingSurat] = useState<SuratTugas | null>(null);
 
   const [nextNomorUrut, setNextNomorUrut] = useState<number>(1);
@@ -76,12 +80,21 @@ export default function HomePage() {
   // Handler: Buka form buat baru
   const handleOpenCreate = () => {
     setEditingSurat(null);
+    setPrefillSlot(null);
+    setActiveTab("create");
+  };
+
+  // Handler: Buka form dari slot nomor kosong
+  const handleUseEmptySlot = (tanggalSurat: string, nomorUrut: number) => {
+    setEditingSurat(null);
+    setPrefillSlot({ tanggalSurat, nomorUrut });
     setActiveTab("create");
   };
 
   // Handler: Buka form edit
   const handleOpenEdit = (surat: SuratTugas) => {
     setEditingSurat(surat);
+    setPrefillSlot(null);
     setActiveTab("create");
   };
 
@@ -115,10 +128,16 @@ export default function HomePage() {
         alert("Surat tugas berhasil dibuat!");
       }
       reloadData();
+      setPrefillSlot(null);
       setActiveTab("detail"); // langsung bawa user ke halaman preview cetak
     } catch (err) {
       console.error("Gagal menyimpan surat:", err);
-      alert("Gagal menyimpan surat tugas. Silakan coba lagi.");
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan surat tugas. Silakan coba lagi.";
+      alert(message);
+      reloadData();
     } finally {
       setIsSubmitting(false);
     }
@@ -195,17 +214,23 @@ export default function HomePage() {
                 onDelete={(surat) => setDeletingSurat(surat)}
                 onDownloadExcel={handleDownloadExcel}
                 onCreateNew={handleOpenCreate}
+                onUseEmptySlot={handleUseEmptySlot}
               />
             )}
 
             {activeTab === "create" && (
               <div className="max-w-4xl mx-auto">
                 <SuratForm
+                  key={`${editingSurat?.id || "new"}-${prefillSlot?.tanggalSurat || ""}-${prefillSlot?.nomorUrut || ""}`}
                   initialData={editingSurat}
+                  initialPreset={prefillSlot}
                   allSurat={suratList}
                   nextNomorUrut={nextNomorUrut}
                   onSubmit={handleSubmitForm}
-                  onCancel={() => setActiveTab("list")}
+                  onCancel={() => {
+                    setPrefillSlot(null);
+                    setActiveTab("list");
+                  }}
                   isSubmitting={isSubmitting}
                 />
               </div>
