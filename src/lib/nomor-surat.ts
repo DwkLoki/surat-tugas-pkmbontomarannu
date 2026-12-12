@@ -296,3 +296,30 @@ export function getEmptySlotBlocks(
 
   return blocks;
 }
+
+export const DEFAULT_DPA_2026 = "DPA/A.1/1.02.0.00.0.00.02.0000/001/2026";
+
+/**
+ * Mengambil default Nomor DPA untuk tahun tertentu berdasarkan data surat tugas
+ * yang pernah diisi pada tahun tersebut (mengabaikan surat tanpa Nomor DPA).
+ */
+export function getDefaultNomorDpaForYear(
+  allSurat: SuratTugas[],
+  year: number
+): string {
+  const yearSuratWithDpa = getSuratInYear(allSurat, year).filter((s) =>
+    Boolean(s.nomorDpa?.trim())
+  );
+
+  if (yearSuratWithDpa.length > 0) {
+    const sorted = [...yearSuratWithDpa].sort((a, b) => {
+      const timeA = a.createdAt || a.tanggalSurat || "";
+      const timeB = b.createdAt || b.tanggalSurat || "";
+      if (timeA !== timeB) return timeB.localeCompare(timeA);
+      return (b.nomorUrut || 0) - (a.nomorUrut || 0);
+    });
+    return sorted[0].nomorDpa.trim();
+  }
+
+  return year === 2026 ? DEFAULT_DPA_2026 : "";
+}

@@ -23,6 +23,8 @@ import {
   getDateSlotInfo,
   validateNomorUrutSelection,
   formatPadNomor,
+  getYearFromDate,
+  getDefaultNomorDpaForYear,
   MAX_SURAT_PER_HARI,
 } from "@/lib/nomor-surat";
 import {
@@ -84,9 +86,21 @@ export function SuratForm({
     initialData?.nomorSurat || ""
   );
 
-  const [nomorDpa, setNomorDpa] = useState<string>(
-    initialData?.nomorDpa || "DPA/A.1/1.02.0.00.0.00.02.0000/001/2026"
+  const [useDpa, setUseDpa] = useState<boolean>(() =>
+    initialData ? Boolean(initialData.nomorDpa?.trim()) : true
   );
+  const [hasEditedDpaManually, setHasEditedDpaManually] = useState<boolean>(
+    Boolean(initialData)
+  );
+  const [nomorDpa, setNomorDpa] = useState<string>(() => {
+    if (initialData) return initialData.nomorDpa || "";
+    const initialYear =
+      getYearFromDate(initialPreset?.tanggalSurat || todayStr) ??
+      new Date().getFullYear();
+    return getDefaultNomorDpaForYear(allSurat, initialYear);
+  });
+  const selectedYear =
+    getYearFromDate(tanggalSurat) ?? new Date().getFullYear();
   const [maksudPerjalanan, setMaksudPerjalanan] = useState<string>(
     initialData?.maksudPerjalanan || ""
   );
@@ -218,6 +232,21 @@ export function SuratForm({
     } else if (initialData) {
       setNomorUrut(initialData.nomorUrut);
     }
+
+    if (!initialData && !hasEditedDpaManually) {
+      const newYear = getYearFromDate(newDate);
+      if (newYear !== null) {
+        setNomorDpa(getDefaultNomorDpaForYear(allSurat, newYear));
+      }
+    }
+  };
+
+  const handleToggleUseDpa = (checked: boolean) => {
+    setUseDpa(checked);
+    if (checked && !nomorDpa.trim()) {
+      const fallbackDpa = getDefaultNomorDpaForYear(allSurat, selectedYear);
+      if (fallbackDpa) setNomorDpa(fallbackDpa);
+    }
   };
 
   // Cek bentrok jadwal (1 orang 1 kegiatan per hari)
@@ -344,6 +373,13 @@ export function SuratForm({
     const tempatTujuan = cleanedTujuanList.map((item) => item.tujuan);
     const tanggalPerjalanan = cleanedTujuanList.map((item) => item.tanggal);
 
+    if (useDpa && !nomorDpa.trim()) {
+      alert(
+        "Harap masukkan Nomor DPA atau matikan centang 'Gunakan Nomor DPA' jika surat tugas ini tidak memerlukan DPA."
+      );
+      return;
+    }
+
     if (selectedPetugas.length === 0) {
       alert("Harap pilih minimal 1 petugas");
       return;
@@ -352,7 +388,7 @@ export function SuratForm({
     const payload: SuratTugasInput = {
       nomorUrut,
       nomorSurat: activeNomorSurat.trim(),
-      nomorDpa: nomorDpa.trim(),
+      nomorDpa: useDpa ? nomorDpa.trim() : "",
       maksudPerjalanan: maksudPerjalanan.trim(),
       tempatTujuan,
       lamanya: activeLamanya.trim(),
@@ -563,20 +599,49 @@ export function SuratForm({
 
           {/* Nomor DPA */}
           <div className="mt-4">
-            <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Nomor DPA (Dokumen Pelaksanaan Anggaran)
-            </label>
-            <input
-              type="text"
-              value={nomorDpa}
-              onChange={(e) => setNomorDpa(e.target.value)}
-              placeholder="Contoh: DPA/A.1/1.02.0.00.0.00.02.0000/001/2026"
-              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition font-mono"
-              required
-            />
-            <p className="text-[11px] text-gray-500 mt-1">
-              Disisipkan pada butir konsideran ke-3 di lembar surat tugas.
-            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-1.5">
+              <label className="block text-xs font-semibold text-gray-700">
+                Nomor DPA (Dokumen Pelaksanaan Anggaran)
+              </label>
+              <label className="inline-flex items-center space-x-2 text-xs font-medium text-gray-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={useDpa}
+                  onChange={(e) => handleToggleUseDpa(e.target.checked)}
+                  className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>Gunakan Nomor DPA (Dasar ke-3)</span>
+              </label>
+            </div>
+
+            {useDpa ? (
+              <>
+                <input
+                  type="text"
+                  value={nomorDpa}
+                  onChange={(e) => {
+                    setNomorDpa(e.target.value);
+                    setHasEditedDpaManually(true);
+                  }}
+                  placeholder={`Contoh: DPA/A.1/1.02.0.00.0.00.02.0000/001/${selectedYear}`}
+                  className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-hidden transition font-mono"
+                  required
+                />
+                {!nomorDpa.trim() ? (
+                  <p className="text-[11px] text-amber-700 font-medium mt-1">
+                    Belum ada nomor DPA tersimpan untuk tahun {selectedYear}. Masukkan nomor DPA tahun {selectedYear}; surat berikutnya di tahun ini akan otomatis mengikutinya.
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-gray-500 mt-1">
+                    Disisipkan pada butir konsideran ke-3. Otomatis menjadi default untuk surat berikutnya di tahun {selectedYear}.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="px-3.5 py-2.5 bg-gray-50 border border-dashed border-gray-300 rounded-xl text-xs text-gray-600">
+                Surat tugas ini dibuat <strong>tanpa Nomor DPA</strong>. Butir konsideran ke-3 (Dasar DPA) tidak akan dicetak pada surat maupun Excel.
+              </div>
+            )}
           </div>
         </div>
 

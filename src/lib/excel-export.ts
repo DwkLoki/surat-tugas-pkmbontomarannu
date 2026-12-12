@@ -152,33 +152,38 @@ export async function exportSuratToExcel(surat: SuratTugas): Promise<void> {
     "Petunjuk Teknis Pengelolaan Dana Bantuan Operasional Kesehatan";
   worksheet.getCell("B14").font = { name: "Arial", size: 10 };
 
-  // Dasar 3 (DPA)
-  worksheet.getCell("A15").value = "3";
-  worksheet.getCell("A15").alignment = { horizontal: "right" };
-  worksheet.getCell("A15").font = { name: "Arial", size: 10 };
-  worksheet.mergeCells("B15:E15");
-  worksheet.getCell("B15").value =
-    `Dokumen Pelaksanaan Anggaran Nomor DPA : ${surat.nomorDpa}`;
-  worksheet.getCell("B15").font = { name: "Arial", size: 10 };
+  const hasDpa = Boolean(surat.nomorDpa?.trim());
 
-  worksheet.mergeCells("B16:E16");
-  worksheet.getCell("B16").value =
-    "Sebagai Acuan Pelaksanaan Program Dana Bantuan Operasional Kesehatan";
-  worksheet.getCell("B16").font = { name: "Arial", size: 10 };
+  if (hasDpa) {
+    // Dasar 3 (DPA)
+    worksheet.getCell("A15").value = "3";
+    worksheet.getCell("A15").alignment = { horizontal: "right" };
+    worksheet.getCell("A15").font = { name: "Arial", size: 10 };
+    worksheet.mergeCells("B15:E15");
+    worksheet.getCell("B15").value =
+      `Dokumen Pelaksanaan Anggaran Nomor DPA : ${surat.nomorDpa}`;
+    worksheet.getCell("B15").font = { name: "Arial", size: 10 };
 
-  worksheet.mergeCells("B17:E17");
-  worksheet.getCell("B17").value = "Puskesmas Bontomarannu";
-  worksheet.getCell("B17").font = { name: "Arial", size: 10 };
+    worksheet.mergeCells("B16:E16");
+    worksheet.getCell("B16").value =
+      "Sebagai Acuan Pelaksanaan Program Dana Bantuan Operasional Kesehatan";
+    worksheet.getCell("B16").font = { name: "Arial", size: 10 };
 
-  // Row 19: MENUGASKAN
-  worksheet.mergeCells("A19:E19");
-  const r19 = worksheet.getCell("A19");
-  r19.value = "MENUGASKAN";
-  r19.font = { name: "Arial", size: 12, bold: true };
-  r19.alignment = { horizontal: "center", vertical: "middle" };
+    worksheet.mergeCells("B17:E17");
+    worksheet.getCell("B17").value = "Puskesmas Bontomarannu";
+    worksheet.getCell("B17").font = { name: "Arial", size: 10 };
+  }
+
+  // Row 19 (atau 16 jika tanpa DPA): MENUGASKAN
+  const menugaskanRow = hasDpa ? 19 : 16;
+  worksheet.mergeCells(`A${menugaskanRow}:E${menugaskanRow}`);
+  const rMenugaskan = worksheet.getCell(`A${menugaskanRow}`);
+  rMenugaskan.value = "MENUGASKAN";
+  rMenugaskan.font = { name: "Arial", size: 12, bold: true };
+  rMenugaskan.alignment = { horizontal: "center", vertical: "middle" };
 
   // Tabel Pegawai Header
-  let currentRow = 21;
+  let currentRow = menugaskanRow + 2;
   worksheet.getCell(`A${currentRow}`).value = "NO";
   worksheet.getCell(`A${currentRow}`).font = { name: "Arial", size: 11, bold: true };
   worksheet.getCell(`A${currentRow}`).alignment = { horizontal: "center", vertical: "middle" };

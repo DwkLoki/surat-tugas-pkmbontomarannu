@@ -76,15 +76,17 @@ export function SuratDocument({ surat }: SuratDocumentProps) {
                 Operasional Kesehatan;
               </p>
             </div>
-            <div className="flex">
-              <span className="w-5 shrink-0 text-right pr-2">3.</span>
-              <p className="text-justify">
-                Dokumen Pelaksanaan Anggaran Nomor DPA :{" "}
-                <span className="font-semibold">{surat.nomorDpa}</span> Sebagai
-                Acuan Pelaksanaan Program Dana Bantuan Operasional Kesehatan
-                Puskesmas Bontomarannu.
-              </p>
-            </div>
+            {surat.nomorDpa?.trim() && (
+              <div className="flex">
+                <span className="w-5 shrink-0 text-right pr-2">3.</span>
+                <p className="text-justify">
+                  Dokumen Pelaksanaan Anggaran Nomor DPA :{" "}
+                  <span className="font-semibold">{surat.nomorDpa}</span> Sebagai
+                  Acuan Pelaksanaan Program Dana Bantuan Operasional Kesehatan
+                  Puskesmas Bontomarannu.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
