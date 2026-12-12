@@ -233,8 +233,9 @@ export function SuratForm({
   const hasConflicts = conflicts.length > 0;
   const isFormBlocked = hasConflicts || hasNomorError;
 
-  // Handler: Tambah, ubah, dan hapus pasangan tujuan + tanggal kunjungan
+  // Handler: Tambah, ubah, dan hapus pasangan tujuan + tanggal kunjungan (Maksimal 4)
   const handleAddTujuan = () => {
+    if (tujuanList.length >= 4) return;
     setTujuanList([...tujuanList, { tujuan: "", tanggal: todayStr }]);
   };
 
@@ -792,20 +793,22 @@ export function SuratForm({
                 <div>
                   <label className="text-xs font-semibold text-gray-700 flex items-center space-x-1.5">
                     <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Desa / Tempat Tujuan &amp; Tanggal Kunjungan</span>
+                    <span>Desa / Tempat Tujuan &amp; Tanggal Kunjungan (Maksimal 4 Tujuan)</span>
                   </label>
                   <p className="text-[11px] text-gray-500 mt-0.5">
                     Tambahkan setiap desa/tujuan beserta tanggal kunjungannya. Di surat tugas, daftar tujuan otomatis dipisahkan tanda koma (,).
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAddTujuan}
-                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition border border-emerald-200 self-start sm:self-auto shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tambah Tujuan</span>
-                </button>
+                {tujuanList.length < 4 && (
+                  <button
+                    type="button"
+                    onClick={handleAddTujuan}
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-xs font-bold transition border border-emerald-200 self-start sm:self-auto shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Tujuan ({tujuanList.length}/4)</span>
+                  </button>
+                )}
               </div>
 
               <div className="space-y-3">
