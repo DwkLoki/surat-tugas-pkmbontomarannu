@@ -18,13 +18,16 @@ export async function exportSuratToExcel(surat: SuratTugas): Promise<void> {
       // OOXML paperSize 14 = Folio (8.5" x 13" / 215.9mm x 330.2mm, standar F4)
       paperSize: 14 as unknown as PaperSize,
       orientation: "portrait",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 1,
       margins: {
-        left: 0.7,
-        right: 0.7,
-        top: 0.75,
-        bottom: 0.75,
-        header: 0.3,
-        footer: 0.3,
+        left: 0.55,
+        right: 0.55,
+        top: 0.5,
+        bottom: 0.5,
+        header: 0.25,
+        footer: 0.25,
       },
     },
   });

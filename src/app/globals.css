@@ -33,7 +33,7 @@ body {
 /* PRINT CSS CONFIGURATION FOR SURAT DINAS (F4 / Folio: 215mm x 330mm) */
 @page {
   size: 215mm 330mm;
-  margin: 12mm 15mm 12mm 15mm;
+  margin: 10mm 14mm 10mm 14mm;
 }
 
 @media print {
