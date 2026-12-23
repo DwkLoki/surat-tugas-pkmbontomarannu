@@ -8,6 +8,28 @@ function jsonNoStore(body: Record<string, unknown>, status = 200) {
   });
 }
 
+async function pingDatabaseOnce(): Promise<{
+  ok: boolean;
+  count?: number | null;
+  error?: string;
+}> {
+  if (!supabase) {
+    return { ok: false, error: "Supabase client belum diinisialisasi" };
+  }
+
+  const { count, error } = await supabase
+    .from("surat_tugas")
+    .select("id, nomor_urut, tanggal_surat", { count: "exact" })
+    .order("nomor_urut", { ascending: false })
+    .limit(5);
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  return { ok: true, count };
+}
+
 /**
  * Endpoint ringan untuk menjaga koneksi database Supabase Free Tier tetap aktif
  * agar tidak terkena auto-pause setelah 7 hari tanpa aktivitas.
@@ -23,23 +45,35 @@ export async function GET(request: Request) {
   const timestamp = new Date().toISOString();
 
   if (!isSupabaseConfigured || !supabase) {
-    return jsonNoStore({
-      ok: true,
-      database: "not-configured",
-      mode: "local-storage",
-      timestamp,
-    });
+    const isProductionEnv = process.env.VERCEL_ENV === "production";
+    return jsonNoStore(
+      {
+        ok: !isProductionEnv,
+        database: "not-configured",
+        mode: "local-storage",
+        timestamp,
+      },
+      isProductionEnv ? 503 : 200
+    );
   }
 
   try {
-    const { error } = await supabase
-      .from("surat_tugas")
-      .select("id")
-      .limit(1);
+    let result = await pingDatabaseOnce();
 
-    if (error) {
+    // Retry 1 kali jika terjadi gangguan jaringan sesaat (cold start / fetch failed)
+    if (!result.ok) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      result = await pingDatabaseOnce();
+    }
+
+    if (!result.ok) {
       return jsonNoStore(
-        { ok: false, database: "error", error: error.message, timestamp },
+        {
+          ok: false,
+          database: "error",
+          error: result.error || "Unknown database error",
+          timestamp,
+        },
         500
       );
     }
@@ -47,13 +81,19 @@ export async function GET(request: Request) {
     return jsonNoStore({
       ok: true,
       database: "connected",
+      rowCount: result.count ?? 0,
       timestamp,
     });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Unknown error saat ping database";
     return jsonNoStore(
-      { ok: false, database: "error", error: message, timestamp },
+      {
+        ok: false,
+        database: "error",
+        error: message,
+        timestamp,
+      },
       500
     );
   }

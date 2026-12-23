@@ -2,9 +2,9 @@ name: Supabase Keep-Alive
 
 on:
   schedule:
-    # Berjalan otomatis setiap hari Senin dan Kamis pukul 01:00 UTC (09:00 WITA)
-    # Jarak maksimal antar ping adalah 4 hari (aman di bawah batas auto-pause 7 hari Supabase)
-    - cron: "0 1 * * 1,4"
+    # Berjalan otomatis 2 kali setiap hari pukul 01:00 UTC (09:00 WITA) & 13:00 UTC (21:00 WITA)
+    # Aktivitas harian rutin mencegah Supabase Free Tier terkena auto-pause 7 hari
+    - cron: "0 1,13 * * *"
   # Memungkinkan dijalankan secara manual dari tab Actions di GitHub
   workflow_dispatch:
 
@@ -32,19 +32,38 @@ jobs:
           TARGET_URL="${APP_URL%/}/api/keep-alive"
           echo "Mengirim ping keep-alive ke: $TARGET_URL"
 
-          if [ -n "$KEEP_ALIVE_SECRET" ]; then
-            RESPONSE=$(curl -sS -L --max-time 30 -H "Authorization: Bearer $KEEP_ALIVE_SECRET" -w "\n%{http_code}" "$TARGET_URL")
-          else
-            RESPONSE=$(curl -sS -L --max-time 30 -w "\n%{http_code}" "$TARGET_URL")
-          fi
+          MAX_ATTEMPTS=3
+          ATTEMPT=1
 
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
+          while [ $ATTEMPT -le $MAX_ATTEMPTS ]; do
+            echo "Percobaan ke-$ATTEMPT dari $MAX_ATTEMPTS..."
 
-          echo "HTTP Status: $HTTP_CODE"
-          echo "Response: $BODY"
+            if [ -n "$KEEP_ALIVE_SECRET" ]; then
+              RESPONSE=$(curl -sS -L --max-time 30 -H "Authorization: Bearer $KEEP_ALIVE_SECRET" -w "\n%{http_code}" "$TARGET_URL" || true)
+            else
+              RESPONSE=$(curl -sS -L --max-time 30 -w "\n%{http_code}" "$TARGET_URL" || true)
+            fi
 
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "Keep-alive gagal dengan HTTP status $HTTP_CODE"
-            exit 1
-          fi
+            HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+            BODY=$(echo "$RESPONSE" | sed '$d')
+
+            echo "HTTP Status: $HTTP_CODE"
+            echo "Response: $BODY"
+
+            case "$HTTP_CODE" in
+              2[0-9][0-9])
+                echo "Keep-alive berhasil!"
+                exit 0
+                ;;
+            esac
+
+            if [ $ATTEMPT -lt $MAX_ATTEMPTS ]; then
+              echo "Gagal sementara, menunggu 5 detik sebelum mencoba ulang..."
+              sleep 5
+            fi
+
+            ATTEMPT=$((ATTEMPT + 1))
+          done
+
+          echo "Keep-alive gagal setelah $MAX_ATTEMPTS percobaan (HTTP status terakhir: $HTTP_CODE)"
+          exit 1
